@@ -1,9 +1,15 @@
 import os
 import numpy
-import tensorflow
 import matplotlib.pyplot as plt
 
+try:
+    import tensorflow
+except ImportError:
+    tensorflow = None
+
 def select_gpus(gpu_list):
+    if tensorflow is None:
+        raise ImportError("TensorFlow is required for GPU selection but is not installed.")
     if type(gpu_list) != list:
         gpu_list = [gpu_list]
     sel_gpus = ",".join(str(gpu) for gpu in gpu_list)
@@ -99,3 +105,59 @@ def plot_results(data, anomaly_score, pl_range = None, plot_signal = False, plot
 
     plt.xlim(pl_range);
     plt.draw()
+
+
+def plot_sequence_anomaly(series, anomaly_score, anomaly_labels=None, value_columns=None,
+                          pl_range=None, title=None, output_path=None, threshold=None):
+    if value_columns is None:
+        value_columns = list(series.columns[:min(3, len(series.columns))])
+
+    fig, axes = plt.subplots(2, 1, figsize=(18, 8), sharex=True)
+
+    if len(value_columns) > 0:
+        axes[0].plot(series[value_columns].values)
+        axes[0].legend(value_columns, loc="upper right")
+    axes[0].set_ylabel("scaled value")
+    if title is not None:
+        axes[0].set_title(title)
+
+    axes[1].plot(anomaly_score, color="tab:blue")
+    axes[1].set_ylabel("anomaly score")
+    axes[1].set_xlabel("time")
+    if threshold is not None:
+        axes[1].axhline(threshold, color="tab:red", linestyle="--", linewidth=1.2, label="threshold")
+        axes[1].legend(loc="upper right")
+
+    if anomaly_labels is not None and len(anomaly_labels) > 0:
+        for start, end in get_anomaly_windows(numpy.asarray(anomaly_labels).astype(int)):
+            axes[1].axvspan(start, end, alpha=0.2, color="red")
+
+    if pl_range is not None:
+        axes[0].set_xlim(pl_range)
+        axes[1].set_xlim(pl_range)
+
+    fig.tight_layout()
+    if output_path is not None:
+        fig.savefig(output_path, dpi=150, bbox_inches="tight")
+    return fig
+
+
+def plot_reconstruction_window(original_window, reconstructed_window, feature_names, title=None, output_path=None):
+    feature_count = len(feature_names)
+    fig, axes = plt.subplots(feature_count, 1, figsize=(14, max(2.5 * feature_count, 6)), sharex=True)
+    if feature_count == 1:
+        axes = [axes]
+
+    for idx, feature_name in enumerate(feature_names):
+        axes[idx].plot(original_window[:, idx], label="original", color="tab:blue")
+        axes[idx].plot(reconstructed_window[:, idx], label="reconstruction", color="tab:orange", linestyle="--")
+        axes[idx].set_ylabel(feature_name)
+        if idx == 0 and title is not None:
+            axes[idx].set_title(title)
+        axes[idx].legend(loc="upper right")
+
+    axes[-1].set_xlabel("time step")
+    fig.tight_layout()
+    if output_path is not None:
+        fig.savefig(output_path, dpi=150, bbox_inches="tight")
+    return fig

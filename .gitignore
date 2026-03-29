@@ -1,0 +1,19 @@
+# environments
+.venv/
+__pycache__/
+*.pyc
+
+# vscode
+.vscode/
+
+# data and outputs
+data/
+outputs/
+
+# local tool dirs
+.codex/
+
+# docs or temp files
+*.log
+*.tmp
+*.swp
